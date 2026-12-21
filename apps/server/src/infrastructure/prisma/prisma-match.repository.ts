@@ -238,4 +238,36 @@ export class PrismaMatchRepository implements MatchRepository {
       };
     });
   }
+
+  /**
+   * Loops the always-live demo match back to 0/0 without resetting currentSeq.
+   * Keeping currentSeq monotonic guarantees connected/reconnecting WebSocket
+   * clients never treat fresh deliveries as already-seen duplicates.
+   */
+  async resetMatchLoop(matchId: string): Promise<Match> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.ball.deleteMany({ where: { matchId } });
+      await tx.prediction.deleteMany({ where: { matchId } });
+      await tx.innings.updateMany({
+        where: { matchId },
+        data: {
+          runs: 0,
+          wickets: 0,
+          legalBalls: 0,
+          summary: null,
+        },
+      });
+
+      const resetRow = await tx.match.update({
+        where: { id: matchId },
+        data: {
+          status: PrismaMatchStatus.LIVE,
+          currentInnings: 1,
+        },
+        include: { innings: true },
+      });
+
+      return mapMatch(resetRow);
+    });
+  }
 }
