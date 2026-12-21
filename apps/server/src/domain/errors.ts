@@ -1,3 +1,8 @@
+/**
+ * Pure domain error hierarchy.
+ * Transport maps each error to its HTTP status code in one place (error-handler.ts)
+ * so use-cases and domain rules never import Express or know about HTTP responses.
+ */
 export class AppError extends Error {
   readonly code: string;
   readonly statusCode: number;
@@ -7,6 +12,36 @@ export class AppError extends Error {
     this.name = this.constructor.name;
     this.code = options.code;
     this.statusCode = options.statusCode;
+  }
+}
+
+export class ValidationError extends AppError {
+  constructor(message: string) {
+    super(message, { code: 'VALIDATION_ERROR', statusCode: 400 });
+  }
+}
+
+export class UnauthorizedError extends AppError {
+  constructor(message = 'Authentication required.') {
+    super(message, { code: 'UNAUTHORIZED', statusCode: 401 });
+  }
+}
+
+export class ForbiddenError extends AppError {
+  constructor(message = 'You do not have permission to perform this action.') {
+    super(message, { code: 'FORBIDDEN', statusCode: 403 });
+  }
+}
+
+export class NotFoundError extends AppError {
+  constructor(message: string) {
+    super(message, { code: 'NOT_FOUND', statusCode: 404 });
+  }
+}
+
+export class ConflictError extends AppError {
+  constructor(message: string) {
+    super(message, { code: 'CONFLICT', statusCode: 409 });
   }
 }
 
