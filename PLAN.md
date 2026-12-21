@@ -65,7 +65,7 @@ krikbuzz-live/
 - [x] `POST /api/auth/signup` `{email,password,name}` & `POST /api/auth/login` `{email,password}` → `{ "token": "...", "user": {...} }`
 - [x] `GET /api/matches`
 - [x] `GET /api/matches/:id/balls?since=<seq>` → `{ "balls": [...] }`
-- [ ] WS `/ws?matchId=<id>&since=<seq>` → JSON `{ "type": "ball", "seq": <int>, ... }`
+- [x] WS `/ws?matchId=<id>&since=<seq>` → JSON `{ "type": "ball", "seq": <int>, ... }`
 - [ ] `POST /api/matches/:id/predictions` `{innings, over, bucket}` (`0-5`, `6-10`, `11+`)
 - [ ] `GET /api/matches/:id/leaderboard`
 - [ ] `POST /api/matches/:id/chat` `{text}` (5 msg / 10s, AI moderation HTTP `422`)
@@ -97,10 +97,10 @@ krikbuzz-live/
 
 ### Phase 2 — Realtime WS Hub, Simulator & Replay (M3 + G1) (Day 2)
 
-- [ ] Always-live `demo` ball simulator (≥1 ball every 3s, looping forever, configurable tick)
-- [ ] `ws` hub with subscribe-buffer-query-replay-flush reconnect guarantee
-- [ ] Redis Pub/Sub event bus adapter (`enableReadyCheck: false`, graceful in-memory fallback) for 2-instance scale-out (`G1`)
-- [ ] Automated 50-client `< 1s` fan-out test + disconnect/reconnect zero-gap replay test
+- [x] Always-live `demo` ball simulator (≥1 ball every 3s, looping forever with monotonic `seq`, configurable tick)
+- [x] `ws` hub with subscribe-buffer-query-replay-flush reconnect guarantee
+- [x] Redis Pub/Sub event bus adapter (`enableReadyCheck: false`, graceful in-memory fallback) for 2-instance scale-out (`G1`)
+- [x] Automated 50-client `< 1s` fan-out test + mid-replay zero-gap dedup test + 2-instance Pub/Sub test
 
 ### Phase 3 — Predictions, Leaderboard & Moderated Chat (M4, M5) (Day 3)
 
