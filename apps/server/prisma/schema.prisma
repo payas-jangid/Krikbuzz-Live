@@ -1,0 +1,143 @@
+// Krikbuzz Live — PostgreSQL Schema
+// Key invariants enforced directly at the database level:
+//   1. Ball:       @@unique([matchId, seq])             -> strictly monotonic replay sequence
+//   2. Prediction: @@unique([matchId, userId, innings, over]) -> one prediction per fan per over
+//   3. User:       email @unique                        -> no duplicate accounts
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  FAN
+  ADMIN
+}
+
+enum MatchStatus {
+  LIVE
+  COMPLETED
+}
+
+enum ExtraType {
+  NONE
+  WIDE
+  NO_BALL
+  BYE
+  LEG_BYE
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  passwordHash String
+  name         String
+  role         UserRole      @default(FAN)
+  createdAt    DateTime      @default(now())
+
+  predictions  Prediction[]
+  chatMessages ChatMessage[]
+}
+
+model Match {
+  id              String        @id
+  title           String
+  teamA           String
+  teamB           String
+  status          MatchStatus   @default(LIVE)
+  oversPerInnings Int           @default(20)
+  currentInnings  Int           @default(1)
+  // Highest persisted ball sequence number for this match.
+  // Incremented atomically inside the transaction that inserts a new Ball.
+  currentSeq      Int           @default(0)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  innings         Innings[]
+  balls           Ball[]
+  predictions     Prediction[]
+  chatMessages    ChatMessage[]
+}
+
+model Innings {
+  id          String   @id @default(cuid())
+  matchId     String
+  number      Int
+  battingTeam String
+  bowlingTeam String
+  runs        Int      @default(0)
+  wickets     Int      @default(0)
+  // Counts legal balls ONLY (wides and no-balls do not increment this).
+  legalBalls  Int      @default(0)
+  // Populated asynchronously when an innings finishes (G2).
+  summary     String?
+
+  match       Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, number])
+}
+
+model Ball {
+  id          String    @id @default(cuid())
+  matchId     String
+  innings     Int
+  // Monotonic integer per match used by /balls?since=<seq> and WS reconnect replay.
+  seq         Int
+  // 1-indexed over number (balls 0.1..0.6 are over 1, 1.1..1.6 are over 2).
+  over        Int
+  // Legal ball count within the over (1..6 for legal deliveries; current count for extras).
+  ballInOver  Int
+  batsman     String
+  bowler      String
+  runsOffBat  Int       @default(0)
+  extras      Int       @default(0)
+  extraType   ExtraType @default(NONE)
+  isLegal     Boolean   @default(true)
+  isWicket    Boolean   @default(false)
+  wicketType  String?
+  // Filled asynchronously by the AI commentary worker after live broadcast.
+  commentary  String?
+  createdAt   DateTime  @default(now())
+
+  match       Match     @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, seq])
+  @@index([matchId, seq])
+  @@index([matchId, innings, over])
+}
+
+model Prediction {
+  id            String   @id @default(cuid())
+  matchId       String
+  userId        String
+  innings       Int
+  over          Int
+  // Allowed values validated in domain/API: "0-5" | "6-10" | "11+"
+  bucket        String
+  // Null while the over is still upcoming or in progress; 0, 3, or 10 once scored.
+  pointsAwarded Int?
+  createdAt     DateTime @default(now())
+
+  match         Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, userId, innings, over])
+  @@index([matchId, pointsAwarded])
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  matchId   String
+  userId    String
+  text      String
+  createdAt DateTime @default(now())
+
+  match     Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([matchId, createdAt])
+}
