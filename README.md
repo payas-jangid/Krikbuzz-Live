@@ -1,0 +1,124 @@
+# Krikbuzz Live
+
+Mobile-first live cricket match centre with real-time WebSocket fan-out, reconnect replay, over predictions, moderated fan chat, and grounded AI commentary/Q&A.
+
+Built solo for **India AI Open Round 2** (Full Stack Developer · Build).
+
+## Architecture at a Glance
+
+```text
+React + Vite (apps/web) ──REST / WSS──▶ Express + ws (apps/server)
+                                          ├── domain/         (pure TS rules)
+                                          ├── application/    (use-cases + ports)
+                                          ├── infrastructure/ (Prisma, Redis, LLM, simulator)
+                                          └── transport/      (HTTP + WS gateway)
+                                                │
+                         ┌──────────────────────┼──────────────────────┐
+                         ▼                      ▼                      ▼
+                    PostgreSQL                Redis               LLM Provider
+                 (source of truth)      (optional Pub/Sub)    (mock / gemini / ...)
+```
+
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for the full diagram, data model, trade-offs, and 100k-fan analysis, and [PLAN.md](./PLAN.md) for the phased roadmap.
+
+## Tech Stack
+
+- **Monorepo:** npm workspaces (`apps/server`, `apps/web`)
+- **Backend:** Node.js, TypeScript (strict), Express, `ws`, Zod _(Phase 1+ adds Prisma + PostgreSQL + Redis Pub/Sub)_
+- **Frontend:** React, Vite, TypeScript (strict), `@fontsource/inter` (local, zero external font CDN), dark-only monochrome UI
+- **AI:** Pluggable `LlmProvider` port (`mock` offline `$0` default; `gemini` primary live provider; `groq`/`openrouter` supported)
+- **Quality & CI:** ESLint (with layer-boundary rules), Prettier, Vitest, GitHub Actions
+
+## Local Setup
+
+### Prerequisites
+
+- Node.js `>= 22` (developed on `v25.8.2`)
+- Docker Desktop (for local PostgreSQL & Redis in Phase 1+)
+
+### 1. Install & Configure
+
+```bash
+npm install
+cp .env.example .env
+```
+
+### 2. Start Local Databases (optional in Phase 0)
+
+```bash
+docker compose up -d
+```
+
+Local ports avoid common conflicts:
+
+- PostgreSQL: `localhost:5433`
+- Redis: `localhost:6380`
+
+### 3. Run Development Servers
+
+```bash
+npm run dev
+```
+
+- API: `http://localhost:4000` (`GET /api/health` → `{ "status": "ok" }`)
+- Web: `http://localhost:5173`
+
+### 4. Verification Commands
+
+```bash
+npm run format:check
+npm run lint
+npm run typecheck
+npm run build
+npm test
+```
+
+## `.env.example` Overview
+
+| Variable                | Purpose                                      | Default (local)              |
+| ----------------------- | -------------------------------------------- | ---------------------------- |
+| `PORT`                  | Express/WS server port                       | `4000`                       |
+| `CORS_ORIGIN`           | Allowed frontend origin                      | `http://localhost:5173`      |
+| `JWT_SECRET`            | Secret for signing Bearer JWTs (Phase 1+)    | placeholder (change in prod) |
+| `DATABASE_URL`          | PostgreSQL connection string                 | `localhost:5433/krikbuzz`    |
+| `REDIS_URL`             | Optional Redis Pub/Sub URL (`G1`)            | `localhost:6380`             |
+| `DEMO_BALL_INTERVAL_MS` | Always-live `demo` simulator tick            | `2500`                       |
+| `LLM_PROVIDER`          | `mock` \| `gemini` \| `groq` \| `openrouter` | `mock`                       |
+| `GEMINI_API_KEY`        | API key when `LLM_PROVIDER=gemini`           | empty                        |
+| `VITE_API_URL`          | Web client API base URL                      | `http://localhost:4000`      |
+| `VITE_WS_URL`           | Web client WS base URL                       | `ws://localhost:4000/ws`     |
+
+Never commit `.env` or real secrets. All tests and CI run offline with `LLM_PROVIDER=mock`.
+
+## Test Logins
+
+_(Seeded in Phase 1 — placeholder values below reflect `.env.example`.)_
+
+| Role  | Email                  | Password                                                                     |
+| ----- | ---------------------- | ---------------------------------------------------------------------------- |
+| Fan   | `fan@krikbuzz.local`   | Set via `SEED_FAN_PASSWORD` (live demo credentials will be added in Phase 6) |
+| Admin | `admin@krikbuzz.local` | Set via `SEED_ADMIN_PASSWORD` (for `POST /api/matches/:id/simulate`)         |
+
+## Feature Status
+
+| Area                                                     | Status                | Notes                     |
+| -------------------------------------------------------- | --------------------- | ------------------------- |
+| Phase 0 — Foundation, Health API, CI, Layer Boundaries   | Complete (PR pending) | `feat/phase-0-foundation` |
+| M1 — Auth & Roles (`fan` / `admin`)                      | Planned               | Phase 1                   |
+| M2 — Live Feed & Exact Cricket Scoring                   | Planned               | Phase 1                   |
+| M3 — Realtime WS Fan-out (<1s, 50 clients) & Replay      | Planned               | Phase 2                   |
+| M4 — Over Predictions & Live Leaderboard                 | Planned               | Phase 3                   |
+| M5 — Fan Chat (5/10s limit + AI moderation `422`)        | Planned               | Phase 3                   |
+| M6 — Grounded AI Commentary & "Ask the match"            | Planned               | Phase 4                   |
+| M7 — Mobile-First Dark Monochrome UI & A11y              | Planned               | Phase 5                   |
+| G1 — Redis Pub/Sub across 2 WS Instances                 | Planned               | Phase 2                   |
+| G2 — AI Innings Summary (3 Highlights)                   | Planned               | Phase 4                   |
+| Production Deployment (Neon + Upstash + Render + Vercel) | Planned               | Phase 6                   |
+
+## AI Usage Log
+
+_(Required by India AI Open Round 2 rules — updated honestly at the end of every phase.)_
+
+| Date       | Phase               | Tool / Model         | How AI Was Used                                                                                                                                                                                              | What Was Verified / Changed Manually                                                                                                                                             |
+| ---------- | ------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-21 | Alignment & Phase 0 | Antigravity (Gemini) | Reviewed problem statement, drafted `PLAN.md`/`ARCHITECTURE.md`/`README.md`, scaffolded monorepo config, ESLint layer-boundary rules, Express health endpoint, React monochrome shell, and GitHub Actions CI | Verified workspace git state & tool versions, confirmed deadline discrepancy (26 Dec rules page vs 27 Dec dashboard), locked Gemini + npm workspaces, ran full local check suite |
