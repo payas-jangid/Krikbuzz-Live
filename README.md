@@ -101,24 +101,25 @@ _(Seeded in Phase 1 — placeholder values below reflect `.env.example`.)_
 
 ## Feature Status
 
-| Area                                                     | Status                | Notes                     |
-| -------------------------------------------------------- | --------------------- | ------------------------- |
-| Phase 0 — Foundation, Health API, CI, Layer Boundaries   | Complete (PR pending) | `feat/phase-0-foundation` |
-| M1 — Auth & Roles (`fan` / `admin`)                      | Planned               | Phase 1                   |
-| M2 — Live Feed & Exact Cricket Scoring                   | Planned               | Phase 1                   |
-| M3 — Realtime WS Fan-out (<1s, 50 clients) & Replay      | Planned               | Phase 2                   |
-| M4 — Over Predictions & Live Leaderboard                 | Planned               | Phase 3                   |
-| M5 — Fan Chat (5/10s limit + AI moderation `422`)        | Planned               | Phase 3                   |
-| M6 — Grounded AI Commentary & "Ask the match"            | Planned               | Phase 4                   |
-| M7 — Mobile-First Dark Monochrome UI & A11y              | Planned               | Phase 5                   |
-| G1 — Redis Pub/Sub across 2 WS Instances                 | Planned               | Phase 2                   |
-| G2 — AI Innings Summary (3 Highlights)                   | Planned               | Phase 4                   |
-| Production Deployment (Neon + Upstash + Render + Vercel) | Planned               | Phase 6                   |
+| Area                                                     | Status                | Notes                                                                                               |
+| -------------------------------------------------------- | --------------------- | --------------------------------------------------------------------------------------------------- |
+| Phase 0 — Foundation, Health API, CI, Layer Boundaries   | Complete              | Merged via PR #1                                                                                    |
+| M1 — Auth & Roles (`fan` / `admin`)                      | Complete (PR pending) | `scrypt` + HS256 JWT Bearer auth; server-side RBAC                                                  |
+| M2 — Live Feed & Exact Cricket Scoring                   | Complete (PR pending) | Prisma schema/migration + seed, pure scoring engine, `/matches`, `/balls?since=`, admin `/simulate` |
+| M3 — Realtime WS Fan-out (<1s, 50 clients) & Replay      | Planned               | Phase 2                                                                                             |
+| M4 — Over Predictions & Live Leaderboard                 | Planned               | Phase 3                                                                                             |
+| M5 — Fan Chat (5/10s limit + AI moderation `422`)        | Planned               | Phase 3                                                                                             |
+| M6 — Grounded AI Commentary & "Ask the match"            | Planned               | Phase 4                                                                                             |
+| M7 — Mobile-First Dark Monochrome UI & A11y              | Planned               | Phase 5                                                                                             |
+| G1 — Redis Pub/Sub across 2 WS Instances                 | Planned               | Phase 2                                                                                             |
+| G2 — AI Innings Summary (3 Highlights)                   | Planned               | Phase 4                                                                                             |
+| Production Deployment (Neon + Upstash + Render + Vercel) | Planned               | Phase 6                                                                                             |
 
 ## AI Usage Log
 
 _(Required by India AI Open Round 2 rules — updated honestly at the end of every phase.)_
 
-| Date       | Phase               | Tool / Model         | How AI Was Used                                                                                                                                                                                              | What Was Verified / Changed Manually                                                                                                                                             |
-| ---------- | ------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-21 | Alignment & Phase 0 | Antigravity (Gemini) | Reviewed problem statement, drafted `PLAN.md`/`ARCHITECTURE.md`/`README.md`, scaffolded monorepo config, ESLint layer-boundary rules, Express health endpoint, React monochrome shell, and GitHub Actions CI | Verified workspace git state & tool versions, confirmed deadline discrepancy (26 Dec rules page vs 27 Dec dashboard), locked Gemini + npm workspaces, ran full local check suite |
+| Date       | Phase               | Tool / Model         | How AI Was Used                                                                                                                                                                                              | What Was Verified / Changed Manually                                                                                                                                                            |
+| ---------- | ------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-21 | Alignment & Phase 0 | Antigravity (Gemini) | Reviewed problem statement, drafted `PLAN.md`/`ARCHITECTURE.md`/`README.md`, scaffolded monorepo config, ESLint layer-boundary rules, Express health endpoint, React monochrome shell, and GitHub Actions CI | Verified workspace git state & tool versions, confirmed deadline discrepancy (26 Dec rules page vs 27 Dec dashboard), locked Gemini + npm workspaces, ran full local check suite & merged PR #1 |
+| 2026-12-21 | Phase 1 (M1, M2)    | Antigravity (Gemini) | Designed Prisma schema/migration/seed, pure cricket scoring engine, `scrypt` password hasher, JWT token service, Prisma & in-memory repositories, auth/match routes, and unit/contract tests                 | Enforced server-side `fan` role on signup, atomic `currentSeq` increment in Prisma transaction, defense-in-depth admin checks, clear explanatory comments; verified checks locally              |

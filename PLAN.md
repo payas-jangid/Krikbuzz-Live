@@ -62,15 +62,15 @@ krikbuzz-live/
 ## Required Contract Checklist
 
 - [x] `GET /api/health` → `{ "status": "ok" }`
-- [ ] `POST /api/auth/signup` `{email,password,name}` & `POST /api/auth/login` `{email,password}` → `{ "token": "...", "user": {...} }`
-- [ ] `GET /api/matches`
-- [ ] `GET /api/matches/:id/balls?since=<seq>` → `{ "balls": [...] }`
+- [x] `POST /api/auth/signup` `{email,password,name}` & `POST /api/auth/login` `{email,password}` → `{ "token": "...", "user": {...} }`
+- [x] `GET /api/matches`
+- [x] `GET /api/matches/:id/balls?since=<seq>` → `{ "balls": [...] }`
 - [ ] WS `/ws?matchId=<id>&since=<seq>` → JSON `{ "type": "ball", "seq": <int>, ... }`
 - [ ] `POST /api/matches/:id/predictions` `{innings, over, bucket}` (`0-5`, `6-10`, `11+`)
 - [ ] `GET /api/matches/:id/leaderboard`
 - [ ] `POST /api/matches/:id/chat` `{text}` (5 msg / 10s, AI moderation HTTP `422`)
 - [ ] `POST /api/matches/:id/ask` `{question}` → `{ "answer": "..." }`
-- [ ] `POST /api/matches/:id/simulate` (admin only)
+- [x] `POST /api/matches/:id/simulate` (admin only)
 
 ## Phased Roadmap
 
@@ -85,15 +85,15 @@ krikbuzz-live/
 - [x] Add server smoke test, automated layer-boundary test, and web smoke test
 - [x] Set up `@fontsource/inter` + dark monochrome design tokens + `apps/web/vercel.json`
 - [x] Add GitHub Actions CI (`.github/workflows/ci.yml`)
-- [ ] Verify all checks, commit atomically on `feat/phase-0-foundation`, push & open PR
+- [x] Verify all checks, commit atomically on `feat/phase-0-foundation`, push & merge PR #1
 
 ### Phase 1 — Auth, Data Model & Ball Feed (M1, M2) (Day 1–2)
 
-- [ ] Prisma schema, initial migration, seed script (`demo` match + fan & admin users)
-- [ ] Pure domain scoring engine (legal balls, extras, overs, run rate, wickets, innings transition)
-- [ ] Auth signup/login with hashed passwords, JWT Bearer auth, RBAC middleware
-- [ ] `GET /api/matches`, `GET /api/matches/:id/balls?since=<seq>`, `POST /api/matches/:id/simulate` (admin)
-- [ ] Unit, repository, and contract tests
+- [x] Prisma schema, initial SQL migration, idempotent seed script (`demo` match + fan & admin users)
+- [x] Pure domain scoring engine (legal balls, extras, overs, run rate, wickets, innings transition)
+- [x] Auth signup/login with `scrypt` hashed passwords, HS256 JWT Bearer auth, RBAC middleware
+- [x] `GET /api/matches`, `GET /api/matches/:id/balls?since=<seq>`, `POST /api/matches/:id/simulate` (admin)
+- [x] Unit, contract, and layer-boundary tests
 
 ### Phase 2 — Realtime WS Hub, Simulator & Replay (M3 + G1) (Day 2)
 
