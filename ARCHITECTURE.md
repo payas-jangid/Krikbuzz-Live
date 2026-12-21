@@ -49,19 +49,19 @@ infrastructure/ ───────┘
 
 These boundaries are enforced automatically by **ESLint (`no-restricted-imports`)** and a **Vitest architecture boundary test** that runs in CI.
 
-## 3. Target Data Model (PostgreSQL + Prisma)
+## 3. Data Model (PostgreSQL + Prisma)
 
-_(Schema and migrations are introduced in Phase 1.)_
+Defined in `apps/server/prisma/schema.prisma` with initial migration at `apps/server/prisma/migrations/20261221000000_init/migration.sql`.
 
 - **`User`** — `id`, `email` (unique), `passwordHash`, `name`, `role` (`FAN` | `ADMIN`), `createdAt`.
-- **`Match`** — `id` (includes `"demo"`), `title`, `teamA`, `teamB`, `status` (`LIVE` | `COMPLETED`), `oversPerInnings`, `currentInnings`, `currentSeq`, `version`, timestamps.
+- **`Match`** — `id` (includes `"demo"`), `title`, `teamA`, `teamB`, `status` (`LIVE` | `COMPLETED`), `oversPerInnings`, `currentInnings`, `currentSeq`, timestamps.
 - **`Innings`** — `id`, `matchId`, `number` (`1` | `2`), `battingTeam`, `bowlingTeam`, `runs`, `wickets`, `legalBalls`, `summary` (nullable, G2), `UNIQUE(matchId, number)`.
-- **`Ball`** — `id`, `matchId`, `innings`, `seq` (strictly increasing int), `over`, `ballInOver`, `batsman`, `bowler`, `runsOffBat`, `extras`, `extraType` (`NONE` | `WIDE` | `NO_BALL` | `BYE` | `LEG_BYE`), `isLegal`, `isWicket`, `wicketType`, `commentary` (nullable, populated async), `createdAt`.
+- **`Ball`** — `id`, `matchId`, `innings`, `seq` (strictly increasing int), `over` (1-indexed: balls `0.1`–`0.6` are over `1`), `ballInOver`, `batsman`, `bowler`, `runsOffBat`, `extras`, `extraType` (`NONE` | `WIDE` | `NO_BALL` | `BYE` | `LEG_BYE`), `isLegal`, `isWicket`, `wicketType`, `commentary` (nullable, populated async), `createdAt`.
   - **Critical constraint & index:** `UNIQUE(matchId, seq)` — powers atomic sequence allocation and fast `WHERE match_id = $1 AND seq > $2 ORDER BY seq ASC` replay queries.
 - **`Prediction`** — `id`, `matchId`, `userId`, `innings`, `over`, `bucket` (`0-5` | `6-10` | `11+`), `pointsAwarded` (nullable until over completes), `createdAt`.
   - **Critical constraint:** `UNIQUE(matchId, userId, innings, over)` — guarantees one prediction per fan per over even under concurrent retries.
 - **`ChatMessage`** — `id`, `matchId`, `userId`, `text`, `createdAt`, indexed by `(matchId, createdAt DESC)`.
-- **`ScoreSnapshot` / Leaderboard query** — Aggregated from `Prediction.pointsAwarded` grouped by `userId` for each `matchId` (materialized/cached later at scale).
+- **Leaderboard query** — Aggregated from `Prediction.pointsAwarded` grouped by `userId` for each `matchId` (materialized/cached later at scale).
 
 ## 4. Key Design Trade-offs (Walkthrough Reference)
 
