@@ -36,6 +36,9 @@ jobs:
       - name: Lint (including layer boundaries)
         run: npm run lint
 
+      - name: Generate Prisma client
+        run: npm run db:generate -w @krikbuzz/server
+
       - name: Typecheck
         run: npm run typecheck
 
