@@ -24,4 +24,9 @@ export interface MatchRepository {
    * domain scoring rules, handles innings transitions, and persists the ball.
    */
   appendBall(matchId: string, input: BallInput): Promise<AppendBallResult>;
+  /**
+   * Resets match scores & innings back to 0/0 so the always-live demo match
+   * can loop forever — while keeping `currentSeq` strictly increasing!
+   */
+  resetMatchLoop(matchId: string): Promise<Match>;
 }

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import type { TokenService } from '../../application/ports/auth.port.js';
+import type { EventBus } from '../../application/ports/event-bus.port.js';
 import type { MatchRepository } from '../../application/ports/match.port.js';
 import {
   getBallsSince,
@@ -26,10 +27,16 @@ const SimulateBodySchema = z
 export interface MatchRouterDeps {
   matches: MatchRepository;
   tokens: TokenService;
+  eventBus?: EventBus;
   generateDelivery: (match: Match) => BallInput;
 }
 
-export function createMatchRouter({ matches, tokens, generateDelivery }: MatchRouterDeps): Router {
+export function createMatchRouter({
+  matches,
+  tokens,
+  eventBus,
+  generateDelivery,
+}: MatchRouterDeps): Router {
   const router = Router();
 
   router.get('/', async (_req, res, next) => {
@@ -89,7 +96,7 @@ export function createMatchRouter({ matches, tokens, generateDelivery }: MatchRo
             body?.wicketType !== undefined ? body.wicketType : (defaults.wicketType ?? null),
         };
 
-        const result = await simulateBall(matches, req.user!.role, matchId, delivery);
+        const result = await simulateBall(matches, req.user!.role, matchId, delivery, eventBus);
         res.status(201).json(result);
       } catch (err) {
         next(err);

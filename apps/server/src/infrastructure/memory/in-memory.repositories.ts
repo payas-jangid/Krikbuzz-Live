@@ -188,4 +188,33 @@ export class InMemoryMatchRepository implements MatchRepository {
       inningsComplete: applied.inningsComplete,
     };
   }
+
+  async resetMatchLoop(matchId: string): Promise<Match> {
+    const match = this.matches.get(matchId);
+    if (!match) {
+      throw new NotFoundError(`Match "${matchId}" not found.`);
+    }
+
+    const resetMatch: Match = {
+      ...match,
+      status: 'live',
+      currentInnings: 1,
+      currentOver: 1,
+      // Keep currentSeq strictly monotonic across loops so WS replay never breaks.
+      currentSeq: match.currentSeq,
+      innings: match.innings.map((inn) => ({
+        ...inn,
+        runs: 0,
+        wickets: 0,
+        legalBalls: 0,
+        overs: '0.0',
+        runRate: 0,
+        summary: null,
+      })),
+    };
+
+    this.matches.set(matchId, resetMatch);
+    this.ballsByMatch.set(matchId, []);
+    return cloneMatch(resetMatch);
+  }
 }

@@ -5,6 +5,7 @@ import type {
   TokenService,
   UserRepository,
 } from '../../application/ports/auth.port.js';
+import type { EventBus } from '../../application/ports/event-bus.port.js';
 import type { ReadinessProbe } from '../../application/ports/health.port.js';
 import type { MatchRepository } from '../../application/ports/match.port.js';
 import { getReadiness } from '../../application/use-cases/get-readiness.use-case.js';
@@ -20,6 +21,7 @@ export interface CreateAppOptions {
   hasher?: PasswordHasher;
   tokens?: TokenService;
   matches?: MatchRepository;
+  eventBus?: EventBus;
   generateDelivery?: (match: Match) => BallInput;
 }
 
@@ -68,6 +70,7 @@ export function createApp(options: CreateAppOptions): Express {
       createMatchRouter({
         matches: options.matches,
         tokens: options.tokens,
+        ...(options.eventBus ? { eventBus: options.eventBus } : {}),
         generateDelivery: options.generateDelivery,
       }),
     );
