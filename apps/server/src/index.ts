@@ -1,22 +1,53 @@
 import { loadConfig } from './config/env.js';
+import { JwtTokenService } from './infrastructure/auth/jwt-token-service.js';
+import { ScryptPasswordHasher } from './infrastructure/auth/scrypt-password-hasher.js';
 import { UnconfiguredReadinessProbe } from './infrastructure/health/unconfigured-readiness.probe.js';
+import {
+  createDemoMatch,
+  InMemoryMatchRepository,
+  InMemoryUserRepository,
+} from './infrastructure/memory/in-memory.repositories.js';
+import { createPrismaClient } from './infrastructure/prisma/client.js';
+import { PrismaMatchRepository } from './infrastructure/prisma/prisma-match.repository.js';
+import { PrismaReadinessProbe } from './infrastructure/prisma/prisma-readiness.probe.js';
+import { PrismaUserRepository } from './infrastructure/prisma/prisma-user.repository.js';
+import { generateSimulatedDelivery } from './infrastructure/simulator/sample-deliveries.js';
 import { createApp } from './transport/http/create-app.js';
 
 const config = loadConfig();
+const hasher = new ScryptPasswordHasher();
+const tokens = new JwtTokenService(config.JWT_SECRET);
+
+// Use PostgreSQL via Prisma when DATABASE_URL is configured; otherwise fall back
+// cleanly to in-memory stores so local experiments work even without Docker running.
+const prisma = config.DATABASE_URL ? createPrismaClient(config.DATABASE_URL) : null;
+
+const users = prisma ? new PrismaUserRepository(prisma) : new InMemoryUserRepository();
+const matches = prisma
+  ? new PrismaMatchRepository(prisma)
+  : new InMemoryMatchRepository([createDemoMatch(config.DEMO_MATCH_ID)]);
+const readinessProbe = prisma ? new PrismaReadinessProbe(prisma) : new UnconfiguredReadinessProbe();
+
 const app = createApp({
   corsOrigin: config.CORS_ORIGIN,
-  readinessProbe: new UnconfiguredReadinessProbe(),
+  readinessProbe,
+  users,
+  hasher,
+  tokens,
+  matches,
+  generateDelivery: (match) => generateSimulatedDelivery(match),
 });
 
 const server = app.listen(config.PORT, () => {
   console.log(
-    `[krikbuzz-server] listening on http://localhost:${config.PORT} (env=${config.NODE_ENV}, llm=${config.LLM_PROVIDER})`,
+    `[krikbuzz-server] listening on http://localhost:${config.PORT} (env=${config.NODE_ENV}, db=${prisma ? 'postgres' : 'memory'}, llm=${config.LLM_PROVIDER})`,
   );
 });
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
-    server.close(() => {
+    server.close(async () => {
+      await prisma?.$disconnect();
       process.exit(0);
     });
   });
