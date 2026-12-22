@@ -12,10 +12,12 @@ import type {
 } from '../../application/ports/chat.port.js';
 import type { EventBus } from '../../application/ports/event-bus.port.js';
 import type { ReadinessProbe } from '../../application/ports/health.port.js';
+import type { LlmProvider } from '../../application/ports/llm.port.js';
 import type { MatchRepository } from '../../application/ports/match.port.js';
 import type { PredictionRepository } from '../../application/ports/prediction.port.js';
 import { getReadiness } from '../../application/use-cases/get-readiness.use-case.js';
 import type { BallInput, Match } from '../../domain/entities.js';
+import { createAiRouter } from './ai.routes.js';
 import { createAuthRouter } from './auth.routes.js';
 import { createChatRouter } from './chat.routes.js';
 import { errorHandler } from './error-handler.js';
@@ -34,6 +36,7 @@ export interface CreateAppOptions {
   chats?: ChatRepository;
   rateLimiter?: RateLimiter;
   moderation?: ModerationProvider;
+  llm?: LlmProvider;
   generateDelivery?: (match: Match) => BallInput;
 }
 
@@ -84,7 +87,19 @@ export function createApp(options: CreateAppOptions): Express {
         tokens: options.tokens,
         ...(options.eventBus ? { eventBus: options.eventBus } : {}),
         ...(options.predictions ? { predictions: options.predictions } : {}),
+        ...(options.llm ? { llm: options.llm } : {}),
         generateDelivery: options.generateDelivery,
+      }),
+    );
+  }
+
+  if (options.matches && options.llm) {
+    app.use(
+      '/api/matches',
+      createAiRouter({
+        matches: options.matches,
+        llm: options.llm,
+        ...(options.eventBus ? { eventBus: options.eventBus } : {}),
       }),
     );
   }
