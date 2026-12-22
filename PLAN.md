@@ -66,9 +66,9 @@ krikbuzz-live/
 - [x] `GET /api/matches`
 - [x] `GET /api/matches/:id/balls?since=<seq>` → `{ "balls": [...] }`
 - [x] WS `/ws?matchId=<id>&since=<seq>` → JSON `{ "type": "ball", "seq": <int>, ... }`
-- [ ] `POST /api/matches/:id/predictions` `{innings, over, bucket}` (`0-5`, `6-10`, `11+`)
-- [ ] `GET /api/matches/:id/leaderboard`
-- [ ] `POST /api/matches/:id/chat` `{text}` (5 msg / 10s, AI moderation HTTP `422`)
+- [x] `POST /api/matches/:id/predictions` `{innings, over, bucket}` (`0-5`, `6-10`, `11+`)
+- [x] `GET /api/matches/:id/leaderboard`
+- [x] `POST /api/matches/:id/chat` `{text}` (5 msg / 10s, AI moderation HTTP `422`)
 - [ ] `POST /api/matches/:id/ask` `{question}` → `{ "answer": "..." }`
 - [x] `POST /api/matches/:id/simulate` (admin only)
 
@@ -104,11 +104,11 @@ krikbuzz-live/
 
 ### Phase 3 — Predictions, Leaderboard & Moderated Chat (M4, M5) (Day 3)
 
-- [ ] Prediction submission with pre-over lock and `UNIQUE(match_id, user_id, innings, over)`
-- [ ] Automatic scoring on over completion (`10` exact, `3` adjacent) + live leaderboard updates
-- [ ] Per-match realtime chat with `5 msg / 10s` rate limiter (HTTP `429`)
-- [ ] AI moderation port (deterministic mock + real provider) blocking abuse with HTTP `422`
-- [ ] Unit, integration, and contract tests
+- [x] Prediction submission with pre-over lock (incl. opening wide/no-ball) and `UNIQUE(match_id, user_id, innings, over)`
+- [x] Automatic scoring on over/innings completion (`10` exact, `3` adjacent) + live WS leaderboard updates
+- [x] Per-match realtime chat with sliding-window `5 msg / 10s` rate limiter (in-memory + Redis sorted sets, HTTP `429` + `Retry-After`)
+- [x] `ModerationProvider` port with deterministic offline adapter (HTTP `422` for abuse; cricket slang allowed; Phase 4 plugs Gemini)
+- [x] Unit, integration, and contract tests
 
 ### Phase 4 — Grounded AI Commentary, Ask & Innings Summary (M6 + G2) (Day 3–4)
 
