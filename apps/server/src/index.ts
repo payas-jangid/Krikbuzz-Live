@@ -1,9 +1,12 @@
 import { createServer } from 'node:http';
+import {
+  generateAndBroadcastCommentary,
+  generateAndBroadcastInningsSummary,
+} from './application/use-cases/ai.use-cases.js';
 import { settleCompletedOver } from './application/use-cases/prediction.use-cases.js';
 import { loadConfig } from './config/env.js';
 import { JwtTokenService } from './infrastructure/auth/jwt-token-service.js';
 import { ScryptPasswordHasher } from './infrastructure/auth/scrypt-password-hasher.js';
-import { DeterministicModerationProvider } from './infrastructure/chat/deterministic-moderation.provider.js';
 import {
   InMemorySlidingWindowRateLimiter,
   RedisSlidingWindowRateLimiter,
@@ -12,6 +15,7 @@ import { InMemoryEventBus } from './infrastructure/events/in-memory-event-bus.js
 import { RedisEventBus } from './infrastructure/events/redis-event-bus.js';
 import { CompositeReadinessProbe } from './infrastructure/health/composite-readiness.probe.js';
 import { UnconfiguredReadinessProbe } from './infrastructure/health/unconfigured-readiness.probe.js';
+import { createLlmProvider, HybridModerationProvider } from './infrastructure/llm/llm-factory.js';
 import {
   createDemoMatch,
   InMemoryChatRepository,
@@ -56,7 +60,11 @@ const eventBus = redisBus ?? new InMemoryEventBus();
 const rateLimiter = redisBus
   ? new RedisSlidingWindowRateLimiter(redisBus.getPublisherClient())
   : new InMemorySlidingWindowRateLimiter();
-const moderation = new DeterministicModerationProvider();
+
+// Pluggable AI adapter: mock ($0 offline) | gemini | groq | openrouter.
+const { provider: llm, activeName: activeLlm } = createLlmProvider(config);
+const moderation = new HybridModerationProvider(llm);
+const aiDeps = { matches, llm, eventBus };
 
 const baseProbe = prisma ? new PrismaReadinessProbe(prisma) : new UnconfiguredReadinessProbe();
 const readinessProbe = new CompositeReadinessProbe(
@@ -76,6 +84,7 @@ const app = createApp({
   chats,
   rateLimiter,
   moderation,
+  llm,
   generateDelivery: (match) => generateSimulatedDelivery(match),
 });
 
@@ -93,6 +102,12 @@ const simulator = new DemoBallSimulator({
   matches,
   eventBus,
   generateDelivery: (match) => generateSimulatedDelivery(match),
+  onBallPersisted: ({ ball, inningsComplete }) => {
+    void generateAndBroadcastCommentary(aiDeps, ball);
+    if (inningsComplete) {
+      void generateAndBroadcastInningsSummary(aiDeps, ball.matchId, ball.innings);
+    }
+  },
   onOverComplete: async ({ matchId, innings, over }) => {
     await settleCompletedOver(predictions, eventBus, { matchId, innings, over });
   },
@@ -104,7 +119,7 @@ simulator.start();
 
 httpServer.listen(config.PORT, () => {
   console.log(
-    `[krikbuzz-server] listening on http://localhost:${config.PORT} (env=${config.NODE_ENV}, db=${prisma ? 'postgres' : 'memory'}, bus=${redisBus ? 'redis' : 'memory'}, llm=${config.LLM_PROVIDER})`,
+    `[krikbuzz-server] listening on http://localhost:${config.PORT} (env=${config.NODE_ENV}, db=${prisma ? 'postgres' : 'memory'}, bus=${redisBus ? 'redis' : 'memory'}, llm=${activeLlm})`,
   );
 });
 

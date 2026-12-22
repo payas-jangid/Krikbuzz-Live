@@ -2,8 +2,13 @@ import { Router } from 'express';
 import { z } from 'zod';
 import type { TokenService } from '../../application/ports/auth.port.js';
 import type { EventBus } from '../../application/ports/event-bus.port.js';
+import type { LlmProvider } from '../../application/ports/llm.port.js';
 import type { MatchRepository } from '../../application/ports/match.port.js';
 import type { PredictionRepository } from '../../application/ports/prediction.port.js';
+import {
+  generateAndBroadcastCommentary,
+  generateAndBroadcastInningsSummary,
+} from '../../application/use-cases/ai.use-cases.js';
 import {
   getBallsSince,
   listMatches,
@@ -31,6 +36,7 @@ export interface MatchRouterDeps {
   tokens: TokenService;
   eventBus?: EventBus;
   predictions?: PredictionRepository;
+  llm?: LlmProvider;
   generateDelivery: (match: Match) => BallInput;
 }
 
@@ -39,6 +45,7 @@ export function createMatchRouter({
   tokens,
   eventBus,
   predictions,
+  llm,
   generateDelivery,
 }: MatchRouterDeps): Router {
   const router = Router();
@@ -101,6 +108,16 @@ export function createMatchRouter({
         };
 
         const result = await simulateBall(matches, req.user!.role, matchId, delivery, eventBus);
+
+        // Fire-and-forget AI commentary & G2 summary so the HTTP response and WS
+        // ball broadcast NEVER wait on external LLM latency.
+        if (llm) {
+          const aiDeps = { matches, llm, ...(eventBus ? { eventBus } : {}) };
+          void generateAndBroadcastCommentary(aiDeps, result.ball);
+          if (result.inningsComplete) {
+            void generateAndBroadcastInningsSummary(aiDeps, matchId, result.ball.innings);
+          }
+        }
 
         // Automatically score predictions when an over or innings finishes.
         if (predictions && (result.overComplete || result.inningsComplete)) {

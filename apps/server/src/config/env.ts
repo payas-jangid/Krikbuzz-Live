@@ -17,6 +17,13 @@ const EnvSchema = z.object({
   DEMO_MATCH_ID: z.string().min(1).default('demo'),
   DEMO_BALL_INTERVAL_MS: z.coerce.number().int().min(250).max(60000).default(2500),
   LLM_PROVIDER: z.enum(['mock', 'gemini', 'groq', 'openrouter']).default('mock'),
+  LLM_TIMEOUT_MS: z.coerce.number().int().min(500).max(30000).default(8000),
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODEL: z.string().min(1).default('gemini-2.5-flash'),
+  GROQ_API_KEY: z.string().optional(),
+  GROQ_MODEL: z.string().min(1).default('llama-3.1-8b-instant'),
+  OPENROUTER_API_KEY: z.string().optional(),
+  OPENROUTER_MODEL: z.string().min(1).default('meta-llama/llama-3.3-70b-instruct:free'),
 });
 
 export type AppConfig = z.infer<typeof EnvSchema>;

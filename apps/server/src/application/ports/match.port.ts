@@ -29,4 +29,12 @@ export interface MatchRepository {
    * can loop forever — while keeping `currentSeq` strictly increasing!
    */
   resetMatchLoop(matchId: string): Promise<Match>;
+  /**
+   * Saves asynchronously generated AI commentary for a single delivery.
+   */
+  updateBallCommentary(matchId: string, seq: number, commentary: string): Promise<void>;
+  /**
+   * Saves the AI-generated 3-highlight summary when an innings finishes (G2).
+   */
+  updateInningsSummary(matchId: string, inningsNumber: number, summary: string): Promise<void>;
 }
