@@ -39,7 +39,34 @@ export interface LeaderboardEvent {
   leaderboard: LeaderboardEntry[];
 }
 
-export type RealtimeEvent = BallEvent | MatchResetEvent | ChatEvent | LeaderboardEvent;
+/**
+ * Broadcast asynchronously AFTER the live ball event so LLM latency never
+ * blocks real-time delivery (< 1s fan-out).
+ */
+export interface CommentaryEvent {
+  type: 'commentary';
+  matchId: string;
+  seq: number;
+  commentary: string;
+}
+
+/**
+ * Broadcast asynchronously when an innings finishes with 3 AI highlights (G2).
+ */
+export interface InningsSummaryEvent {
+  type: 'innings_summary';
+  matchId: string;
+  innings: number;
+  summary: string;
+}
+
+export type RealtimeEvent =
+  | BallEvent
+  | MatchResetEvent
+  | ChatEvent
+  | LeaderboardEvent
+  | CommentaryEvent
+  | InningsSummaryEvent;
 
 /**
  * Pub/Sub abstraction so the WebSocket gateway does not know whether fan-out is
