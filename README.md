@@ -51,8 +51,8 @@ docker compose up -d
 
 Local ports avoid common conflicts:
 
-- PostgreSQL: `localhost:5433`
-- Redis: `localhost:6380`
+- PostgreSQL: `localhost:5435`
+- Redis: `localhost:6382`
 
 ### 3. Run Development Servers
 
@@ -80,8 +80,8 @@ npm test
 | `PORT`                  | Express/WS server port                       | `4000`                       |
 | `CORS_ORIGIN`           | Allowed frontend origin                      | `http://localhost:5173`      |
 | `JWT_SECRET`            | Secret for signing Bearer JWTs (Phase 1+)    | placeholder (change in prod) |
-| `DATABASE_URL`          | PostgreSQL connection string                 | `localhost:5433/krikbuzz`    |
-| `REDIS_URL`             | Optional Redis Pub/Sub URL (`G1`)            | `localhost:6380`             |
+| `DATABASE_URL`          | PostgreSQL connection string                 | `localhost:5435/krikbuzz`    |
+| `REDIS_URL`             | Optional Redis Pub/Sub URL (`G1`)            | `localhost:6382`             |
 | `DEMO_BALL_INTERVAL_MS` | Always-live `demo` simulator tick            | `2500`                       |
 | `LLM_PROVIDER`          | `mock` \| `gemini` \| `groq` \| `openrouter` | `mock`                       |
 | `GEMINI_API_KEY`        | API key when `LLM_PROVIDER=gemini`           | empty                        |
