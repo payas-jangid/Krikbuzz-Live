@@ -1,9 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import type { CreateUserInput, UserRepository } from '../../application/ports/auth.port.js';
+import type { ChatRepository } from '../../application/ports/chat.port.js';
 import type { AppendBallResult, MatchRepository } from '../../application/ports/match.port.js';
+import type {
+  CreatePredictionInput,
+  PredictionRepository,
+} from '../../application/ports/prediction.port.js';
+import type { ChatMessage } from '../../domain/chat.js';
 import { applyBallToInnings, getCurrentOverNumber } from '../../domain/cricket-scoring.js';
 import type { Ball, BallInput, InningsState, Match, User } from '../../domain/entities.js';
 import { ConflictError, NotFoundError } from '../../domain/errors.js';
+import {
+  scorePrediction,
+  type LeaderboardEntry,
+  type Prediction,
+} from '../../domain/predictions.js';
 
 /**
  * In-memory repositories sharing the exact same domain rules as Prisma.
@@ -216,5 +227,152 @@ export class InMemoryMatchRepository implements MatchRepository {
     this.matches.set(matchId, resetMatch);
     this.ballsByMatch.set(matchId, []);
     return cloneMatch(resetMatch);
+  }
+}
+
+export class InMemoryPredictionRepository implements PredictionRepository {
+  private readonly rows: Prediction[] = [];
+
+  constructor(
+    private readonly matches: InMemoryMatchRepository,
+    private readonly users: InMemoryUserRepository,
+  ) {}
+
+  async create(input: CreatePredictionInput): Promise<Prediction> {
+    const duplicate = this.rows.find(
+      (p) =>
+        p.matchId === input.matchId &&
+        p.userId === input.userId &&
+        p.innings === input.innings &&
+        p.over === input.over,
+    );
+    if (duplicate) {
+      throw new ConflictError('You already submitted a prediction for this over.');
+    }
+
+    const prediction: Prediction = {
+      id: randomUUID(),
+      matchId: input.matchId,
+      userId: input.userId,
+      innings: input.innings,
+      over: input.over,
+      bucket: input.bucket,
+      pointsAwarded: null,
+      createdAt: new Date().toISOString(),
+    };
+    this.rows.push(prediction);
+    return { ...prediction };
+  }
+
+  async listByMatchAndUser(matchId: string, userId: string): Promise<Prediction[]> {
+    return this.rows
+      .filter((p) => p.matchId === matchId && p.userId === userId)
+      .sort((a, b) => a.innings - b.innings || a.over - b.over)
+      .map((p) => ({ ...p }));
+  }
+
+  async getOverSummary(
+    matchId: string,
+    innings: number,
+    over: number,
+  ): Promise<{ totalRuns: number; ballCount: number }> {
+    const allBalls = await this.matches.listBallsSince(matchId, 0);
+    const overBalls = allBalls.filter((b) => b.innings === innings && b.over === over);
+    const totalRuns = overBalls.reduce((sum, b) => sum + b.totalRuns, 0);
+    return { totalRuns, ballCount: overBalls.length };
+  }
+
+  async scoreOver(
+    matchId: string,
+    innings: number,
+    over: number,
+    actualRuns: number,
+  ): Promise<number> {
+    let scored = 0;
+    for (const row of this.rows) {
+      if (
+        row.matchId === matchId &&
+        row.innings === innings &&
+        row.over === over &&
+        row.pointsAwarded === null
+      ) {
+        row.pointsAwarded = scorePrediction(row.bucket, actualRuns);
+        scored += 1;
+      }
+    }
+    return scored;
+  }
+
+  async getLeaderboard(matchId: string): Promise<LeaderboardEntry[]> {
+    const totals = new Map<
+      string,
+      { userId: string; name: string; points: number; exactHits: number; totalPredictions: number }
+    >();
+
+    for (const row of this.rows) {
+      if (row.matchId !== matchId) continue;
+      let entry = totals.get(row.userId);
+      if (!entry) {
+        const user = await this.users.findById(row.userId);
+        entry = {
+          userId: row.userId,
+          name: user?.name ?? 'Fan',
+          points: 0,
+          exactHits: 0,
+          totalPredictions: 0,
+        };
+        totals.set(row.userId, entry);
+      }
+
+      entry.totalPredictions += 1;
+      if (row.pointsAwarded !== null) {
+        entry.points += row.pointsAwarded;
+        if (row.pointsAwarded === 10) {
+          entry.exactHits += 1;
+        }
+      }
+    }
+
+    return [...totals.values()]
+      .sort(
+        (a, b) => b.points - a.points || b.exactHits - a.exactHits || a.name.localeCompare(b.name),
+      )
+      .map((entry, idx) => ({
+        rank: idx + 1,
+        ...entry,
+      }));
+  }
+
+  clearForMatch(matchId: string): void {
+    for (let i = this.rows.length - 1; i >= 0; i -= 1) {
+      if (this.rows[i]?.matchId === matchId) {
+        this.rows.splice(i, 1);
+      }
+    }
+  }
+}
+
+export class InMemoryChatRepository implements ChatRepository {
+  private readonly messages: ChatMessage[] = [];
+
+  constructor(private readonly users: InMemoryUserRepository) {}
+
+  async create(input: { matchId: string; userId: string; text: string }): Promise<ChatMessage> {
+    const user = await this.users.findById(input.userId);
+    const message: ChatMessage = {
+      id: randomUUID(),
+      matchId: input.matchId,
+      userId: input.userId,
+      userName: user?.name ?? 'Fan',
+      text: input.text,
+      createdAt: new Date().toISOString(),
+    };
+    this.messages.push(message);
+    return { ...message };
+  }
+
+  async listRecent(matchId: string, limit = 50): Promise<ChatMessage[]> {
+    const matchMsgs = this.messages.filter((m) => m.matchId === matchId);
+    return matchMsgs.slice(-limit).map((m) => ({ ...m }));
   }
 }
