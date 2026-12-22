@@ -1,6 +1,6 @@
 import type { EventBus } from '../../application/ports/event-bus.port.js';
 import type { MatchRepository } from '../../application/ports/match.port.js';
-import type { BallInput, Match } from '../../domain/entities.js';
+import type { Ball, BallInput, Match } from '../../domain/entities.js';
 
 export interface DemoBallSimulatorOptions {
   matchId: string;
@@ -10,6 +10,8 @@ export interface DemoBallSimulatorOptions {
   generateDelivery: (match: Match) => BallInput;
   /** Called when an over (or innings) completes so predictions can be scored. */
   onOverComplete?: (context: { matchId: string; innings: number; over: number }) => Promise<void>;
+  /** Called after ball broadcast (fire-and-forget) for async AI commentary & G2 summary. */
+  onBallPersisted?: (context: { ball: Ball; inningsComplete: boolean }) => void;
   /** Called when the always-live demo match loops back to 0/0. */
   onMatchReset?: (matchId: string) => void;
 }
@@ -74,6 +76,12 @@ export class DemoBallSimulator {
         type: 'ball',
         ...result.ball,
         match: result.match,
+      });
+
+      // Fire-and-forget: AI commentary and innings summary must never stall the tick loop.
+      this.options.onBallPersisted?.({
+        ball: result.ball,
+        inningsComplete: result.inningsComplete,
       });
 
       if ((result.overComplete || result.inningsComplete) && this.options.onOverComplete) {

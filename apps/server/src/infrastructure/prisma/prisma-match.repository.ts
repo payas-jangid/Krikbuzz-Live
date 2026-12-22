@@ -270,4 +270,22 @@ export class PrismaMatchRepository implements MatchRepository {
       return mapMatch(resetRow);
     });
   }
+
+  async updateBallCommentary(matchId: string, seq: number, commentary: string): Promise<void> {
+    await this.prisma.ball.updateMany({
+      where: { matchId, seq },
+      data: { commentary },
+    });
+  }
+
+  async updateInningsSummary(
+    matchId: string,
+    inningsNumber: number,
+    summary: string,
+  ): Promise<void> {
+    await this.prisma.innings.updateMany({
+      where: { matchId, number: inningsNumber },
+      data: { summary },
+    });
+  }
 }

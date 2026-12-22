@@ -228,6 +228,26 @@ export class InMemoryMatchRepository implements MatchRepository {
     this.ballsByMatch.set(matchId, []);
     return cloneMatch(resetMatch);
   }
+
+  async updateBallCommentary(matchId: string, seq: number, commentary: string): Promise<void> {
+    const list = this.ballsByMatch.get(matchId);
+    const ball = list?.find((b) => b.seq === seq);
+    if (ball) {
+      ball.commentary = commentary;
+    }
+  }
+
+  async updateInningsSummary(
+    matchId: string,
+    inningsNumber: number,
+    summary: string,
+  ): Promise<void> {
+    const match = this.matches.get(matchId);
+    const innings = match?.innings.find((i) => i.number === inningsNumber);
+    if (innings) {
+      innings.summary = summary;
+    }
+  }
 }
 
 export class InMemoryPredictionRepository implements PredictionRepository {
