@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
-import { AppError } from '../../domain/errors.js';
+import { AppError, RateLimitError } from '../../domain/errors.js';
 
 export function errorHandler(
   err: unknown,
@@ -7,6 +7,10 @@ export function errorHandler(
   res: Response,
   _next: NextFunction,
 ): void {
+  if (err instanceof RateLimitError) {
+    res.setHeader('Retry-After', String(err.retryAfterSeconds));
+  }
+
   if (err instanceof AppError) {
     res.status(err.statusCode).json({
       error: err.code,
