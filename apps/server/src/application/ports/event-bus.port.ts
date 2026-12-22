@@ -1,4 +1,6 @@
+import type { ChatMessage } from '../../domain/chat.js';
 import type { Ball, Match } from '../../domain/entities.js';
+import type { LeaderboardEntry } from '../../domain/predictions.js';
 
 /**
  * Contract for WebSocket ball messages:
@@ -21,7 +23,23 @@ export interface MatchResetEvent {
   match: Match;
 }
 
-export type RealtimeEvent = BallEvent | MatchResetEvent;
+/**
+ * Broadcast after a chat message passes rate limiting and AI moderation.
+ */
+export interface ChatEvent extends ChatMessage {
+  type: 'chat';
+}
+
+/**
+ * Broadcast whenever an over completes and predictions are scored.
+ */
+export interface LeaderboardEvent {
+  type: 'leaderboard';
+  matchId: string;
+  leaderboard: LeaderboardEntry[];
+}
+
+export type RealtimeEvent = BallEvent | MatchResetEvent | ChatEvent | LeaderboardEvent;
 
 /**
  * Pub/Sub abstraction so the WebSocket gateway does not know whether fan-out is
