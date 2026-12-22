@@ -5,14 +5,22 @@ import type {
   TokenService,
   UserRepository,
 } from '../../application/ports/auth.port.js';
+import type {
+  ChatRepository,
+  ModerationProvider,
+  RateLimiter,
+} from '../../application/ports/chat.port.js';
 import type { EventBus } from '../../application/ports/event-bus.port.js';
 import type { ReadinessProbe } from '../../application/ports/health.port.js';
 import type { MatchRepository } from '../../application/ports/match.port.js';
+import type { PredictionRepository } from '../../application/ports/prediction.port.js';
 import { getReadiness } from '../../application/use-cases/get-readiness.use-case.js';
 import type { BallInput, Match } from '../../domain/entities.js';
 import { createAuthRouter } from './auth.routes.js';
+import { createChatRouter } from './chat.routes.js';
 import { errorHandler } from './error-handler.js';
 import { createMatchRouter } from './match.routes.js';
+import { createPredictionRouter } from './prediction.routes.js';
 
 export interface CreateAppOptions {
   corsOrigin: string;
@@ -22,6 +30,10 @@ export interface CreateAppOptions {
   tokens?: TokenService;
   matches?: MatchRepository;
   eventBus?: EventBus;
+  predictions?: PredictionRepository;
+  chats?: ChatRepository;
+  rateLimiter?: RateLimiter;
+  moderation?: ModerationProvider;
   generateDelivery?: (match: Match) => BallInput;
 }
 
@@ -71,7 +83,39 @@ export function createApp(options: CreateAppOptions): Express {
         matches: options.matches,
         tokens: options.tokens,
         ...(options.eventBus ? { eventBus: options.eventBus } : {}),
+        ...(options.predictions ? { predictions: options.predictions } : {}),
         generateDelivery: options.generateDelivery,
+      }),
+    );
+  }
+
+  if (options.matches && options.predictions && options.tokens) {
+    app.use(
+      '/api/matches',
+      createPredictionRouter({
+        matches: options.matches,
+        predictions: options.predictions,
+        tokens: options.tokens,
+      }),
+    );
+  }
+
+  if (
+    options.matches &&
+    options.chats &&
+    options.rateLimiter &&
+    options.moderation &&
+    options.tokens
+  ) {
+    app.use(
+      '/api/matches',
+      createChatRouter({
+        matches: options.matches,
+        chats: options.chats,
+        rateLimiter: options.rateLimiter,
+        moderation: options.moderation,
+        tokens: options.tokens,
+        ...(options.eventBus ? { eventBus: options.eventBus } : {}),
       }),
     );
   }

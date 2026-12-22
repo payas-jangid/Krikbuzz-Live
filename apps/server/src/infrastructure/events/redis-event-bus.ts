@@ -94,6 +94,10 @@ export class RedisEventBus implements EventBus {
     };
   }
 
+  getPublisherClient(): Redis {
+    return this.publisher;
+  }
+
   async ping(): Promise<boolean> {
     try {
       const res = await this.publisher.ping();

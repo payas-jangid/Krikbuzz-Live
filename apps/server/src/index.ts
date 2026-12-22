@@ -1,18 +1,28 @@
 import { createServer } from 'node:http';
+import { settleCompletedOver } from './application/use-cases/prediction.use-cases.js';
 import { loadConfig } from './config/env.js';
 import { JwtTokenService } from './infrastructure/auth/jwt-token-service.js';
 import { ScryptPasswordHasher } from './infrastructure/auth/scrypt-password-hasher.js';
+import { DeterministicModerationProvider } from './infrastructure/chat/deterministic-moderation.provider.js';
+import {
+  InMemorySlidingWindowRateLimiter,
+  RedisSlidingWindowRateLimiter,
+} from './infrastructure/chat/sliding-window-rate-limiter.js';
 import { InMemoryEventBus } from './infrastructure/events/in-memory-event-bus.js';
 import { RedisEventBus } from './infrastructure/events/redis-event-bus.js';
 import { CompositeReadinessProbe } from './infrastructure/health/composite-readiness.probe.js';
 import { UnconfiguredReadinessProbe } from './infrastructure/health/unconfigured-readiness.probe.js';
 import {
   createDemoMatch,
+  InMemoryChatRepository,
   InMemoryMatchRepository,
+  InMemoryPredictionRepository,
   InMemoryUserRepository,
 } from './infrastructure/memory/in-memory.repositories.js';
 import { createPrismaClient } from './infrastructure/prisma/client.js';
+import { PrismaChatRepository } from './infrastructure/prisma/prisma-chat.repository.js';
 import { PrismaMatchRepository } from './infrastructure/prisma/prisma-match.repository.js';
+import { PrismaPredictionRepository } from './infrastructure/prisma/prisma-prediction.repository.js';
 import { PrismaReadinessProbe } from './infrastructure/prisma/prisma-readiness.probe.js';
 import { PrismaUserRepository } from './infrastructure/prisma/prisma-user.repository.js';
 import { DemoBallSimulator } from './infrastructure/simulator/demo-ball-simulator.js';
@@ -27,14 +37,26 @@ const tokens = new JwtTokenService(config.JWT_SECRET);
 // Use PostgreSQL via Prisma when DATABASE_URL is set; otherwise fall back cleanly
 // to in-memory stores so local experiments work even without Docker running.
 const prisma = config.DATABASE_URL ? createPrismaClient(config.DATABASE_URL) : null;
-const users = prisma ? new PrismaUserRepository(prisma) : new InMemoryUserRepository();
-const matches = prisma
-  ? new PrismaMatchRepository(prisma)
+const memoryUsers = prisma ? null : new InMemoryUserRepository();
+const memoryMatches = prisma
+  ? null
   : new InMemoryMatchRepository([createDemoMatch(config.DEMO_MATCH_ID)]);
+const memoryPredictions = prisma
+  ? null
+  : new InMemoryPredictionRepository(memoryMatches!, memoryUsers!);
 
-// Use Redis Pub/Sub when REDIS_URL is set (multi-instance G1); otherwise stay single-node.
+const users = prisma ? new PrismaUserRepository(prisma) : memoryUsers!;
+const matches = prisma ? new PrismaMatchRepository(prisma) : memoryMatches!;
+const predictions = prisma ? new PrismaPredictionRepository(prisma) : memoryPredictions!;
+const chats = prisma ? new PrismaChatRepository(prisma) : new InMemoryChatRepository(memoryUsers!);
+
+// Use Redis Pub/Sub + Redis rate limiting when REDIS_URL is set (multi-instance G1).
 const redisBus = config.REDIS_URL ? new RedisEventBus(config.REDIS_URL) : null;
 const eventBus = redisBus ?? new InMemoryEventBus();
+const rateLimiter = redisBus
+  ? new RedisSlidingWindowRateLimiter(redisBus.getPublisherClient())
+  : new InMemorySlidingWindowRateLimiter();
+const moderation = new DeterministicModerationProvider();
 
 const baseProbe = prisma ? new PrismaReadinessProbe(prisma) : new UnconfiguredReadinessProbe();
 const readinessProbe = new CompositeReadinessProbe(
@@ -50,6 +72,10 @@ const app = createApp({
   tokens,
   matches,
   eventBus,
+  predictions,
+  chats,
+  rateLimiter,
+  moderation,
   generateDelivery: (match) => generateSimulatedDelivery(match),
 });
 
@@ -67,6 +93,12 @@ const simulator = new DemoBallSimulator({
   matches,
   eventBus,
   generateDelivery: (match) => generateSimulatedDelivery(match),
+  onOverComplete: async ({ matchId, innings, over }) => {
+    await settleCompletedOver(predictions, eventBus, { matchId, innings, over });
+  },
+  onMatchReset: (matchId) => {
+    memoryPredictions?.clearForMatch(matchId);
+  },
 });
 simulator.start();
 

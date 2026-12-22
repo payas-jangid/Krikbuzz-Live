@@ -3,11 +3,13 @@ import { z } from 'zod';
 import type { TokenService } from '../../application/ports/auth.port.js';
 import type { EventBus } from '../../application/ports/event-bus.port.js';
 import type { MatchRepository } from '../../application/ports/match.port.js';
+import type { PredictionRepository } from '../../application/ports/prediction.port.js';
 import {
   getBallsSince,
   listMatches,
   simulateBall,
 } from '../../application/use-cases/match.use-cases.js';
+import { settleCompletedOver } from '../../application/use-cases/prediction.use-cases.js';
 import type { BallInput, Match } from '../../domain/entities.js';
 import { NotFoundError, ValidationError } from '../../domain/errors.js';
 import { requireAuth, requireRole, type AuthenticatedRequest } from './auth.middleware.js';
@@ -28,6 +30,7 @@ export interface MatchRouterDeps {
   matches: MatchRepository;
   tokens: TokenService;
   eventBus?: EventBus;
+  predictions?: PredictionRepository;
   generateDelivery: (match: Match) => BallInput;
 }
 
@@ -35,6 +38,7 @@ export function createMatchRouter({
   matches,
   tokens,
   eventBus,
+  predictions,
   generateDelivery,
 }: MatchRouterDeps): Router {
   const router = Router();
@@ -97,6 +101,16 @@ export function createMatchRouter({
         };
 
         const result = await simulateBall(matches, req.user!.role, matchId, delivery, eventBus);
+
+        // Automatically score predictions when an over or innings finishes.
+        if (predictions && (result.overComplete || result.inningsComplete)) {
+          await settleCompletedOver(predictions, eventBus, {
+            matchId,
+            innings: result.ball.innings,
+            over: result.ball.over,
+          });
+        }
+
         res.status(201).json(result);
       } catch (err) {
         next(err);

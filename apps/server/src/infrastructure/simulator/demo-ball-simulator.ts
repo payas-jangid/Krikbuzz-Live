@@ -8,6 +8,10 @@ export interface DemoBallSimulatorOptions {
   matches: MatchRepository;
   eventBus: EventBus;
   generateDelivery: (match: Match) => BallInput;
+  /** Called when an over (or innings) completes so predictions can be scored. */
+  onOverComplete?: (context: { matchId: string; innings: number; over: number }) => Promise<void>;
+  /** Called when the always-live demo match loops back to 0/0. */
+  onMatchReset?: (matchId: string) => void;
 }
 
 /**
@@ -54,6 +58,7 @@ export class DemoBallSimulator {
 
       if (current.status === 'completed') {
         const resetMatch = await this.options.matches.resetMatchLoop(this.options.matchId);
+        this.options.onMatchReset?.(this.options.matchId);
         await this.options.eventBus.publish({
           type: 'match_reset',
           matchId: resetMatch.id,
@@ -70,6 +75,14 @@ export class DemoBallSimulator {
         ...result.ball,
         match: result.match,
       });
+
+      if ((result.overComplete || result.inningsComplete) && this.options.onOverComplete) {
+        await this.options.onOverComplete({
+          matchId: this.options.matchId,
+          innings: result.ball.innings,
+          over: result.ball.over,
+        });
+      }
     } catch (err) {
       console.error(`[simulator] tick error for "${this.options.matchId}":`, err);
     } finally {
