@@ -69,7 +69,7 @@ krikbuzz-live/
 - [x] `POST /api/matches/:id/predictions` `{innings, over, bucket}` (`0-5`, `6-10`, `11+`)
 - [x] `GET /api/matches/:id/leaderboard`
 - [x] `POST /api/matches/:id/chat` `{text}` (5 msg / 10s, AI moderation HTTP `422`)
-- [ ] `POST /api/matches/:id/ask` `{question}` → `{ "answer": "..." }`
+- [x] `POST /api/matches/:id/ask` `{question}` → `{ "answer": "..." }`
 - [x] `POST /api/matches/:id/simulate` (admin only)
 
 ## Phased Roadmap
@@ -112,11 +112,11 @@ krikbuzz-live/
 
 ### Phase 4 — Grounded AI Commentary, Ask & Innings Summary (M6 + G2) (Day 3–4)
 
-- [ ] Pluggable LLM adapter: `mock` (offline `$0`) + `gemini` (primary) + `groq` / `openrouter` support with typed `UpstreamError` (`502`)
-- [ ] Async non-blocking ball commentary worker updating clients after ball broadcast
-- [ ] "Ask the match" deterministic DB-fact grounding + refusal rules + numeric verification
-- [ ] AI innings summary with 3 highlights on innings completion (`G2`)
-- [ ] Grounding, refusal, and non-blocking latency tests
+- [x] Pluggable LLM adapter: `mock` (offline `$0`) + `gemini` (primary) + `groq` / `openrouter` support with typed `UpstreamError` (`502`)
+- [x] Async non-blocking ball commentary worker updating clients after ball broadcast
+- [x] "Ask the match" deterministic DB-fact grounding + refusal rules + numeric verification
+- [x] AI innings summary with 3 highlights on innings completion (`G2`)
+- [x] Grounding, refusal, and non-blocking latency tests
 
 ### Phase 5 — Mobile-First Dark Monochrome Web UI (M7) (Day 4–5)
 
