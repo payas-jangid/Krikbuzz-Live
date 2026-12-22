@@ -45,6 +45,21 @@ export class ConflictError extends AppError {
   }
 }
 
+export class UnprocessableEntityError extends AppError {
+  constructor(message: string, code = 'MODERATION_BLOCKED') {
+    super(message, { code, statusCode: 422 });
+  }
+}
+
+export class RateLimitError extends AppError {
+  readonly retryAfterSeconds: number;
+
+  constructor(message: string, retryAfterSeconds: number) {
+    super(message, { code: 'RATE_LIMITED', statusCode: 429 });
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
 export class UpstreamError extends AppError {
   constructor(message: string, cause?: unknown) {
     super(message, {
