@@ -22,7 +22,7 @@ This document captures the system design, data model, layer boundaries, key engi
                    ┌──────────────┐ ┌───────────┐ ┌──────────────────┐
                    │ PostgreSQL   │ │   Redis   │ │  LlmProvider     │
                    │ (Neon prod / │ │ (Upstash /│ │  mock | gemini | │
-                   │  5433 local) │ │ 6380 loc) │ │  groq | openrtr  │
+                   │  5435 local) │ │ 6382 loc) │ │  groq | openrtr  │
                    └──────────────┘ └───────────┘ └──────────────────┘
                                          ▲
                                          │ (G1) 2nd WS instance subscribes

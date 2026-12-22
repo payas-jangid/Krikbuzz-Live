@@ -51,7 +51,7 @@ krikbuzz-live/
 │       ├── vercel.json          # SPA rewrites
 │       └── package.json         # includes typescript in devDependencies
 ├── .github/workflows/ci.yml     # format, lint, typecheck, build, test
-├── docker-compose.yml           # Postgres (5433) + Redis (6380)
+├── docker-compose.yml           # Postgres (5435) + Redis (6382)
 ├── .env.example
 ├── PLAN.md
 ├── ARCHITECTURE.md
@@ -77,7 +77,7 @@ krikbuzz-live/
 ### Phase 0 — Foundation & Living Docs (Day 1)
 
 - [x] Initialize git repo, configure local `user.name`/`user.email`, add GitHub remote
-- [x] Create `.gitignore`, `.gitattributes`, `.env.example`, `docker-compose.yml` (`5433`/`6380`)
+- [x] Create `.gitignore`, `.gitattributes`, `.env.example`, `docker-compose.yml` (`5435`/`6382`)
 - [x] Write living docs: `PLAN.md`, `ARCHITECTURE.md`, `README.md`
 - [x] Scaffold npm workspaces (`apps/server`, `apps/web`)
 - [x] Implement `GET /api/health` + `GET /api/health/ready` and `trust proxy`
