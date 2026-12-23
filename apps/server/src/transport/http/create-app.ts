@@ -49,7 +49,8 @@ export function createApp(options: CreateAppOptions): Express {
 
   app.use(
     cors({
-      origin: corsOrigin.split(',').map((origin) => origin.trim()),
+      // Trim whitespace and trailing slashes so Vercel URLs match cleanly.
+      origin: corsOrigin.split(',').map((origin) => origin.trim().replace(/\/+$/, '')),
       credentials: true,
     }),
   );
