@@ -128,11 +128,12 @@ krikbuzz-live/
 
 ### Phase 6 — Production Deployment & Live Verification (Day 5, Target 26 Dec)
 
-- [ ] Multi-stage server `Dockerfile` + `docker-entrypoint.sh` (`prisma migrate deploy`)
-- [ ] `DEPLOY.md` targeting Neon PostgreSQL + Upstash/Render Redis + Render Docker + Vercel
-- [ ] Deploy backend & frontend; verify incognito access and env configuration
-- [ ] Run contract suite + 50-client `< 1s` realtime test against the live URL
-- [ ] Finalize `README.md` (AI Usage Log, test logins, honest status table) & prepare 3-line submission summary
+- [x] Multi-stage server `Dockerfile` + `docker-entrypoint.sh` (`prisma migrate deploy` + boot-time idempotent seed)
+- [x] `render.yaml` Blueprint + `DEPLOY.md` targeting Neon PostgreSQL + Upstash Redis + Render Docker + Vercel
+- [x] Live-URL contract & 50-client `< 1s` verifier script (`scripts/verify-live.mjs`)
+- [x] Finalize `README.md` (AI Usage Log, test logins, honest status table, 3-line submission summary)
+- [ ] Deploy backend (Render + Neon + Upstash) & frontend (Vercel); verify incognito access
+- [ ] Run `scripts/verify-live.mjs` against the live URL and paste final live URL into `README.md`
 
 ### Optional Bonus (Only After Phases 0–6 Pass Live)
 
