@@ -24,6 +24,10 @@ const EnvSchema = z.object({
   GROQ_MODEL: z.string().min(1).default('llama-3.1-8b-instant'),
   OPENROUTER_API_KEY: z.string().optional(),
   OPENROUTER_MODEL: z.string().min(1).default('meta-llama/llama-3.3-70b-instruct:free'),
+  SEED_ADMIN_EMAIL: z.string().email().default('admin@krikbuzz.local'),
+  SEED_ADMIN_PASSWORD: z.string().min(6).default('change-me-admin-password'),
+  SEED_FAN_EMAIL: z.string().email().default('fan@krikbuzz.local'),
+  SEED_FAN_PASSWORD: z.string().min(6).default('change-me-fan-password'),
 });
 
 export type AppConfig = z.infer<typeof EnvSchema>;

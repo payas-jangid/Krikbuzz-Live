@@ -28,6 +28,7 @@ import { PrismaChatRepository } from './infrastructure/prisma/prisma-chat.reposi
 import { PrismaMatchRepository } from './infrastructure/prisma/prisma-match.repository.js';
 import { PrismaPredictionRepository } from './infrastructure/prisma/prisma-prediction.repository.js';
 import { PrismaReadinessProbe } from './infrastructure/prisma/prisma-readiness.probe.js';
+import { ensureDefaultSeedData } from './infrastructure/prisma/seed-defaults.js';
 import { PrismaUserRepository } from './infrastructure/prisma/prisma-user.repository.js';
 import { DemoBallSimulator } from './infrastructure/simulator/demo-ball-simulator.js';
 import { generateSimulatedDelivery } from './infrastructure/simulator/sample-deliveries.js';
@@ -95,7 +96,7 @@ const wsGateway = attachWsGateway({
   eventBus,
 });
 
-// Start the always-live looping "demo" simulator (>= 1 ball every 3s).
+// Configure the always-live looping "demo" simulator (>= 1 ball every 3s).
 const simulator = new DemoBallSimulator({
   matchId: config.DEMO_MATCH_ID,
   intervalMs: config.DEMO_BALL_INTERVAL_MS,
@@ -115,12 +116,25 @@ const simulator = new DemoBallSimulator({
     memoryPredictions?.clearForMatch(matchId);
   },
 });
-simulator.start();
 
-httpServer.listen(config.PORT, () => {
-  console.log(
-    `[krikbuzz-server] listening on http://localhost:${config.PORT} (env=${config.NODE_ENV}, db=${prisma ? 'postgres' : 'memory'}, bus=${redisBus ? 'redis' : 'memory'}, llm=${activeLlm})`,
-  );
+async function bootstrap() {
+  if (prisma) {
+    await ensureDefaultSeedData(prisma, hasher, config);
+  }
+
+  // Start the always-live looping "demo" simulator (>= 1 ball every 3s).
+  simulator.start();
+
+  httpServer.listen(config.PORT, () => {
+    console.log(
+      `[krikbuzz-server] listening on http://localhost:${config.PORT} (env=${config.NODE_ENV}, db=${prisma ? 'postgres' : 'memory'}, bus=${redisBus ? 'redis' : 'memory'}, llm=${activeLlm})`,
+    );
+  });
+}
+
+bootstrap().catch((err) => {
+  console.error('[krikbuzz-server] failed to start:', err);
+  process.exit(1);
 });
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
