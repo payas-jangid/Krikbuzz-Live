@@ -120,11 +120,11 @@ krikbuzz-live/
 
 ### Phase 5 — Mobile-First Dark Monochrome Web UI (M7) (Day 4–5)
 
-- [ ] Live scoreboard (`tabular-nums`), ball-by-ball feed, WS connection/replay status indicator
-- [ ] Predictions widget (locked state, result feedback), live leaderboard
-- [ ] Moderated fan chat (rate limit & `422` feedback), "Ask the match" drawer/panel, admin simulate controls
-- [ ] Loading, empty, and error states; keyboard navigation, `Escape` dismissal, ARIA labels
-- [ ] Chrome verification (`0` console errors/warnings, `0` failed requests) + Lighthouse Accessibility & Best Practices check
+- [x] Live scoreboard (`tabular-nums`), ball-by-ball feed, WS connection/replay status indicator
+- [x] Predictions widget (locked state, synchronous clamping, result feedback), live leaderboard
+- [x] Moderated fan chat (rate limit & `422` feedback), "Ask the match" panel, admin simulate controls
+- [x] Loading, empty, and error states; keyboard navigation, `Escape` dismissal, dialog focus restore, ARIA labels
+- [x] Chrome verification (`0` console errors/warnings, `0` failed requests) + Lighthouse A11y `100` / Best Practices `100` / SEO `100`
 
 ### Phase 6 — Production Deployment & Live Verification (Day 5, Target 26 Dec)
 
