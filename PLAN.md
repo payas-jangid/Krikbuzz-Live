@@ -132,8 +132,8 @@ krikbuzz-live/
 - [x] `render.yaml` Blueprint + `DEPLOY.md` targeting Neon PostgreSQL + Upstash Redis + Render Docker + Vercel
 - [x] Live-URL contract & 50-client `< 1s` verifier script (`scripts/verify-live.mjs`)
 - [x] Finalize `README.md` (AI Usage Log, test logins, honest status table, 3-line submission summary)
-- [ ] Deploy backend (Render + Neon + Upstash) & frontend (Vercel); verify incognito access
-- [ ] Run `scripts/verify-live.mjs` against the live URL and paste final live URL into `README.md`
+- [x] Deploy backend (Render + Neon) & frontend (Vercel); add 10-min `/api/health` keep-awake cron; verify incognito access
+- [x] Run live end-to-end audit (`M1`–`M7`, `G2`, `50/50` WSS `max_spread=28ms`) and add live URLs to `README.md`
 
 ### Optional Bonus (Only After Phases 0–6 Pass Live)
 
