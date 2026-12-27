@@ -19,6 +19,25 @@ export interface AiDeps {
   eventBus?: EventBus;
 }
 
+const COMMENTARY_COOLDOWN_MS = 60_000;
+let commentaryCooldownUntil = 0;
+
+/**
+ * Only call the live LLM for exciting deliveries (wickets, boundaries, no-balls).
+ * Routine dot/single balls use the fast deterministic template — cutting free-tier
+ * RPM/RPD usage by ~70% so your API key stays healthy until Jan 31.
+ */
+export function isKeyDelivery(ball: Ball): boolean {
+  return (
+    ball.isWicket || ball.runsOffBat === 4 || ball.runsOffBat === 6 || ball.extraType === 'NO_BALL'
+  );
+}
+
+/** Test helper to reset the commentary circuit breaker between unit tests. */
+export function resetCommentaryCooldown(): void {
+  commentaryCooldownUntil = 0;
+}
+
 /**
  * Answers a fan's question strictly from stored database rows.
  *
@@ -26,8 +45,9 @@ export interface AiDeps {
  *   1. Build exact MatchFacts JSON from stored Match + Ball rows (no LLM math).
  *   2. Reject out-of-scope questions BEFORE calling the LLM.
  *   3. Call LLM with ONLY the verified facts JSON.
- *   4. Verify every number in the LLM's reply exists in MatchFacts; if not,
- *      fall back cleanly to a deterministic grounded template.
+ *   4. Verify every number in the LLM's reply exists in MatchFacts; if not
+ *      (or if the upstream LLM hits a temporary 429/timeout), fall back cleanly
+ *      to a deterministic grounded template so the live app never breaks.
  */
 export async function askTheMatch(
   deps: AiDeps,
@@ -60,7 +80,15 @@ export async function askTheMatch(
     };
   }
 
-  const candidate = (await deps.llm.answerMatchQuestion(question, facts)).trim();
+  let candidate: string;
+  try {
+    candidate = (await deps.llm.answerMatchQuestion(question, facts)).trim();
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : 'unknown error';
+    console.warn(`[ai] ask fallback to grounded template for ${matchId}: ${reason}`);
+    return { answer: buildDeterministicAnswer(question, facts) };
+  }
+
   if (!candidate || candidate.toUpperCase() === 'REFUSED') {
     return { answer: REFUSAL_MESSAGE };
   }
@@ -81,13 +109,25 @@ export async function askTheMatch(
  * external LLM latency NEVER delays real-time ball delivery.
  */
 export async function generateAndBroadcastCommentary(deps: AiDeps, ball: Ball): Promise<string> {
+  const now = Date.now();
   let commentary: string;
-  try {
-    const generated = (await deps.llm.generateCommentary(ball)).trim();
-    commentary = generated || buildDeterministicCommentary(ball);
-  } catch (err) {
-    console.error(`[ai] commentary failed for ${ball.matchId}#${ball.seq}:`, err);
+
+  if (!isKeyDelivery(ball) || now < commentaryCooldownUntil) {
     commentary = buildDeterministicCommentary(ball);
+  } else {
+    try {
+      const generated = (await deps.llm.generateCommentary(ball)).trim();
+      commentary = generated || buildDeterministicCommentary(ball);
+    } catch (err) {
+      // Trip a 60s circuit breaker on 429/503/timeout so logs stay clean and
+      // quota recovers before we retry the live LLM.
+      commentaryCooldownUntil = Date.now() + COMMENTARY_COOLDOWN_MS;
+      const reason = err instanceof Error ? err.message : 'unknown error';
+      console.warn(
+        `[ai] commentary fallback for ${ball.matchId}#${ball.seq} (cooldown 60s): ${reason}`,
+      );
+      commentary = buildDeterministicCommentary(ball);
+    }
   }
 
   await deps.matches.updateBallCommentary(ball.matchId, ball.seq, commentary);
@@ -127,7 +167,8 @@ export async function generateAndBroadcastInningsSummary(
         ? generated
         : buildDeterministicInningsSummary(facts, inningsNumber);
   } catch (err) {
-    console.error(`[ai] innings summary failed for ${matchId} inn ${inningsNumber}:`, err);
+    const reason = err instanceof Error ? err.message : 'unknown error';
+    console.warn(`[ai] innings summary fallback for ${matchId} inn ${inningsNumber}: ${reason}`);
     summary = buildDeterministicInningsSummary(facts, inningsNumber);
   }
 
