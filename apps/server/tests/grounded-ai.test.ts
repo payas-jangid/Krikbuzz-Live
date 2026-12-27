@@ -6,7 +6,11 @@ import type {
   RealtimeEvent,
 } from '../src/application/ports/event-bus.port.js';
 import type { LlmProvider } from '../src/application/ports/llm.port.js';
-import { askTheMatch } from '../src/application/use-cases/ai.use-cases.js';
+import {
+  askTheMatch,
+  generateAndBroadcastCommentary,
+  resetCommentaryCooldown,
+} from '../src/application/use-cases/ai.use-cases.js';
 import { UpstreamError } from '../src/domain/errors.js';
 import {
   areNumbersGroundedInFacts,
@@ -66,6 +70,7 @@ async function setupAiTestApp(llm: LlmProvider = new MockLlmProvider(), oversPer
 
 describe('Grounded AI facts & anti-hallucination guardrails (M6)', () => {
   afterEach(() => {
+    resetCommentaryCooldown();
     vi.restoreAllMocks();
   });
 
@@ -279,5 +284,90 @@ describe('Grounded AI facts & anti-hallucination guardrails (M6)', () => {
     expect((await hybrid.moderate('you are an idiot')).allowed).toBe(false);
     // Normal message survives transient upstream 429 cleanly.
     expect((await hybrid.moderate('Great bowling!')).allowed).toBe(true);
+  });
+
+  it('skips live LLM for routine balls, trips 60s cooldown on 429, and falls back gracefully on ask', async () => {
+    const commentSpy = vi.fn(async () => {
+      throw new UpstreamError('Gemini API returned HTTP 429.');
+    });
+    const failingLlm: LlmProvider = {
+      generateCommentary: commentSpy,
+      answerMatchQuestion: async () => {
+        throw new UpstreamError('Gemini API returned HTTP 429.');
+      },
+      summarizeInnings: async () => '',
+      moderateMessage: async () => ({ allowed: true }),
+    };
+    const { matches } = await setupAiTestApp(failingLlm);
+
+    // Routine single -> deterministic template (0 LLM calls).
+    const dot = await matches.appendBall('demo', {
+      batsman: 'R. Sharma',
+      bowler: 'P. Cummins',
+      runsOffBat: 1,
+      extras: 0,
+      extraType: 'NONE',
+      isWicket: false,
+    });
+    await generateAndBroadcastCommentary({ matches, llm: failingLlm }, dot.ball);
+    expect(commentSpy).toHaveBeenCalledTimes(0);
+
+    // First boundary -> calls LLM, catches 429, trips 60s cooldown.
+    const four = await matches.appendBall('demo', {
+      batsman: 'R. Sharma',
+      bowler: 'P. Cummins',
+      runsOffBat: 4,
+      extras: 0,
+      extraType: 'NONE',
+      isWicket: false,
+    });
+    await generateAndBroadcastCommentary({ matches, llm: failingLlm }, four.ball);
+    expect(commentSpy).toHaveBeenCalledTimes(1);
+
+    // Next wicket during cooldown -> skips LLM completely (still 1 call total).
+    const wkt = await matches.appendBall('demo', {
+      batsman: 'R. Sharma',
+      bowler: 'P. Cummins',
+      runsOffBat: 0,
+      extras: 0,
+      extraType: 'NONE',
+      isWicket: true,
+      wicketType: 'bowled',
+    });
+    await generateAndBroadcastCommentary({ matches, llm: failingLlm }, wkt.ball);
+    expect(commentSpy).toHaveBeenCalledTimes(1);
+
+    // Ask falls back cleanly to verified DB facts instead of failing with 502.
+    const ask = await askTheMatch({ matches, llm: failingLlm }, 'demo', 'Who is the top scorer?');
+    expect(ask.answer).toContain('R. Sharma');
+    expect(ask.answer).toContain('5 runs');
+  });
+
+  it('ignores Gemini thought parts when extracting response text', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  { text: 'internal reasoning...', thought: true },
+                  { text: 'Four runs through cover!' },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    const gemini = new GeminiLlmProvider({
+      apiKey: 'fake-key',
+      model: 'gemini-test-model',
+      timeoutMs: 2000,
+    });
+    const text = await gemini.answerMatchQuestion('score?', buildMatchFacts(createDemoMatch(), []));
+    expect(text).toBe('Four runs through cover!');
   });
 });
