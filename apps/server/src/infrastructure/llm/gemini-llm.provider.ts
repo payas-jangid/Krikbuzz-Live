@@ -13,7 +13,7 @@ export interface GeminiOptions {
 interface GeminiResponse {
   candidates?: Array<{
     content?: {
-      parts?: Array<{ text?: string }>;
+      parts?: Array<{ text?: string; thought?: boolean }>;
     };
   }>;
 }
@@ -112,7 +112,9 @@ export class GeminiLlmProvider implements LlmProvider {
 
       const body: Record<string, unknown> = {
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.2, maxOutputTokens: 200 },
+        // Headroom prevents newer thinking-capable Flash models from exhausting
+        // maxOutputTokens on internal reasoning and returning empty text.
+        generationConfig: { temperature: 0.2, maxOutputTokens: 512 },
       };
       if (systemInstruction) {
         body.systemInstruction = { parts: [{ text: systemInstruction }] };
@@ -130,7 +132,13 @@ export class GeminiLlmProvider implements LlmProvider {
       }
 
       const data = (await res.json()) as GeminiResponse;
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+      const parts = data.candidates?.[0]?.content?.parts ?? [];
+      const text = parts
+        .filter((part) => !part.thought && typeof part.text === 'string')
+        .map((part) => part.text!.trim())
+        .filter(Boolean)
+        .join(' ')
+        .trim();
       if (!text) {
         throw new UpstreamError('Gemini API returned an empty response.');
       }
